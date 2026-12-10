@@ -4,3 +4,4 @@ libre3sim
 simulator/build/
 run/
 libre3sim-mac
+libre3sim-pi-*
