@@ -36,7 +36,7 @@ import (
 //	                             an ISO 15693 custom command (a1, a0, a8)
 //	GET  /app-credentials        the credential file for AppIdentities.install(json:)
 //	GET  /patch-signing-key      {"publicKey":"04..."}: the key that signs sensor certificates
-func serveAPI(addr string, sensor *libre3.Sensor, radio *SimRadio, replace func(sensorConfig)) {
+func serveAPI(addr string, sensor *libre3.Sensor, radio radio, replace func(sensorConfig)) {
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)

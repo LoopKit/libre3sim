@@ -24,7 +24,7 @@ without a real sensor. It serves an app in the iOS Simulator through
 | Warmup, end of wear, early termination (`errorData` 6/8/3), shutdown command | done |
 | Staged link drops and outages | done |
 | iOS Simulator transport (ImpossiBLE), state restoration, suspension | from g7sim |
-| A Raspberry Pi BLE transport | not yet |
+| A Linux Bluetooth adapter (`-transport ble`), for a real phone or watch | built and unit tested; not yet run on an adapter |
 
 The sensor model follows the client side in RoundWhiteDiscKit (`PairingFlow`,
 `SensorSession`, the `DataPlane` decoders) and LibreLoop's sensor monitor. Where those do
@@ -84,6 +84,41 @@ g7sim (see its README).
 
 A connect to a peripheral that is not the current sensor (one from before `/new`) is held,
 never answered, as iOS holds a connect to a sensor that is out of range.
+
+## Run it on a Raspberry Pi, for a real phone or watch
+
+`-transport ble` puts the sensor on a Linux Bluetooth adapter instead of ImpossiBLE's socket.
+It is g7sim's adapter transport (a vendored `paypal/gatt` talking HCI directly) with the
+Libre 3's GATT table.
+
+```bash
+GOOS=linux GOARCH=arm64 go build -o libre3sim .     # GOARCH=arm GOARM=7 for a 32-bit system
+# on the Pi:
+sudo setcap cap_net_raw,cap_net_admin+eip libre3sim  # again after every copy of the binary
+LIBRE3SIM_HCI=1 ./libre3sim -transport ble -fresh -api :8082
+```
+
+- The adapter must be free: stop `bluetoothd`, or whatever else holds it. `LIBRE3SIM_HCI` pins
+  the adapter by index when another emulator shares the machine (g7sim uses `G7SIM_HCI`).
+  Without it the first free adapter is taken, and that search resets adapters that are up.
+- The adapter takes the sensor's BLE address as its random static address, so a client that
+  connects by the address from the NFC scan finds it too.
+- The sensor advertises its data service, with its BLE address as the local name in the scan
+  response (the two do not fit one advertising packet; how a real sensor splits them has not
+  been captured). It advertises whenever it is reachable and not connected, and holds one
+  link: the adapter is opened for one connection, so a second central cannot connect while
+  the first is up. That is the model the client code implies. What a real Libre 3 does with a
+  second central has not been measured, and this emulator cannot settle it.
+- `-relaunch`, `-suspend` and `/force-quit` belong to the Simulator transport, where
+  libre3sim stands in for iOS. On an adapter the device's own iOS and watchOS do that.
+
+**The app side is not done.** A device has NFC but the emulator has no NFC tag, and an app
+trusts libre3sim's signing key and app credential only in Simulator builds. LibreLoop's
+stand-in (`LibreLoopSimulator`, the `/nfc`, `/app-credentials` and `/patch-signing-key`
+calls) is compiled for the Simulator only. To pair a device build with this emulator it has
+to be available there too, behind a development setting, with the emulator's API reachable
+from the device (`LIBRE3SIM_URL`, the Pi's address, and the app allowed plain HTTP on the
+local network).
 
 ## Control API (`-api`, default `:8080`)
 

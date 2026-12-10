@@ -41,7 +41,8 @@ func main() {
 	days := flag.Int("days", 14, "wear duration of a new sensor, in days")
 	warmup := flag.Duration("warmup", time.Hour, "warmup of a new sensor")
 	api := flag.String("api", ":8080", "HTTP control API address")
-	socket := flag.String("socket", "/tmp/impossible.sock", "ImpossiBLE socket")
+	transport := flag.String("transport", "impossible", "impossible (ImpossiBLE's socket, for an app in the iOS Simulator) or ble (a Linux Bluetooth adapter, for a real phone or watch)")
+	socket := flag.String("socket", "/tmp/impossible.sock", "ImpossiBLE socket for -transport impossible")
 	simulator := flag.String("simulator", "", "the app's simulator (name or UDID), for -relaunch and -suspend")
 	relaunch := flag.Bool("relaunch", false, "relaunch a terminated app for its lodged connect, as iOS does")
 	suspendApp := flag.Bool("suspend", false, "stop the app while iOS would have it suspended, waking it for Bluetooth events")
@@ -86,18 +87,34 @@ func main() {
 		state.Serial, state.BLEAddress, state.WearMinutes/1440, state.WarmupMinutes, activated)
 
 	sensor := libre3.NewSensor(state, keys, *statePath)
-	radio, err := NewSimRadio(sensor, *socket)
-	if err != nil {
-		log.Fatalf("serving %s: %v", *socket, err)
-	}
 	if (*relaunch || *suspendApp) && *simulator == "" {
 		log.Fatalf("-relaunch and -suspend need -simulator")
 	}
-	if *relaunch {
-		radio.Relaunch = simctlRelauncher(*simulator, *dylib)
-	}
-	if *suspendApp {
-		radio.Suspend = suspend.New(*simulator)
+	var radio radio
+	switch *transport {
+	case "impossible":
+		sim, err := NewSimRadio(sensor, *socket)
+		if err != nil {
+			log.Fatalf("serving %s: %v", *socket, err)
+		}
+		if *relaunch {
+			sim.Relaunch = simctlRelauncher(*simulator, *dylib)
+		}
+		if *suspendApp {
+			sim.Suspend = suspend.New(*simulator)
+		}
+		radio = sim
+	case "ble":
+		if *relaunch || *suspendApp {
+			log.Fatalf("-relaunch and -suspend are for -transport impossible; on a Bluetooth adapter the device's own iOS does both")
+		}
+		ble, err := NewRadio(sensor)
+		if err != nil {
+			log.Fatalf("starting Bluetooth: %v", err)
+		}
+		radio = ble
+	default:
+		log.Fatalf("transport %q: want impossible or ble", *transport)
 	}
 
 	// replace swaps in a new sensor: it is saved over the state file and the
@@ -119,7 +136,8 @@ func main() {
 			log.Fatalf("restarting: %v", err)
 		}
 		log.Printf("restarting as the new sensor")
-		args := []string{exe, "-state", *statePath, "-keys", *keysPath, "-api", *api, "-socket", *socket,
+		args := []string{exe, "-state", *statePath, "-keys", *keysPath, "-api", *api,
+			"-transport", *transport, "-socket", *socket,
 			"-simulator", *simulator, "-relaunch=" + strconv.FormatBool(*relaunch),
 			"-suspend=" + strconv.FormatBool(*suspendApp), "-dylib", *dylib}
 		log.Fatalf("restarting: %v", syscall.Exec(exe, args, os.Environ()))
