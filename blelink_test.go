@@ -194,7 +194,7 @@ func TestAdapterAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := [6]byte{0xFE, 0x2C, 0x6E, 0x47, 0x64, 0xE4}; a != want {
+	if want := [6]byte{0xE4, 0x64, 0x47, 0x6E, 0x2C, 0xFE}; a != want {
 		t.Fatalf("address %x, want %x", a, want)
 	}
 	if b, err := adapterAddress("E4:64:47:6E:2C:FE"); err != nil || b != a {

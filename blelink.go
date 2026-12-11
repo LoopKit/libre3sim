@@ -155,8 +155,9 @@ func (l *bleLink) ended() {
 }
 
 // adapterAddress is the BLE address the NFC scan gives the app (with or
-// without colons), in the order HCI wants it (little endian). The sensor's
-// addresses are random static ones, so the adapter can take one as its own.
+// without colons), in display order: the HCI command's marshalling reverses
+// it to little endian. The sensor's addresses are random static ones, so the
+// adapter can take one as its own.
 func adapterAddress(display string) ([6]byte, error) {
 	var a [6]byte
 	b, err := hex.DecodeString(strings.ReplaceAll(display, ":", ""))
@@ -166,8 +167,6 @@ func adapterAddress(display string) ([6]byte, error) {
 	if b[0]&0xC0 != 0xC0 {
 		return a, fmt.Errorf("BLE address %q is not a random static address", display)
 	}
-	for i := range a {
-		a[i] = b[5-i]
-	}
+	copy(a[:], b)
 	return a, nil
 }

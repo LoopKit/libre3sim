@@ -66,7 +66,7 @@ func NewRadio(sensor *libre3.Sensor) (*Radio, error) {
 	if err := d.Option(gatt.LnxSendHCIRawCommand(&cmd.LESetRandomAddress{RandomAddress: addr}, nil)); err != nil {
 		return nil, err
 	}
-	log.Printf("sensor address %02X:%02X:%02X:%02X:%02X:%02X, advertised as %s", addr[5], addr[4], addr[3], addr[2], addr[1], addr[0], name)
+	log.Printf("sensor address %02X:%02X:%02X:%02X:%02X:%02X, advertised as %s", addr[0], addr[1], addr[2], addr[3], addr[4], addr[5], name)
 
 	r := &Radio{sensor: sensor, device: d}
 	d.Handle(

@@ -197,11 +197,23 @@ func (a *AdvPacket) AppendManufacturerData(id uint16, b []byte) *AdvPacket {
 // AppendUUIDFit appends a BLE advertised service UUID
 // packet field if it fits in the packet, and reports whether the UUID fit.
 func (a *AdvPacket) AppendUUIDFit(uu []UUID) bool {
-	var b bytes.Buffer
+	// libre3sim: the field type follows the UUID size. The original always
+	// wrote the 16-bit type, which sends a 128-bit UUID as eight 16-bit ones.
+	var b16, b128 bytes.Buffer
 	for _, u := range uu {
-		b.Write(u.b)
+		switch u.Len() {
+		case 2:
+			b16.Write(u.b)
+		case 16:
+			b128.Write(u.b)
+		}
 	}
-	a.AppendField(typeAllUUID16, b.Bytes())
+	if b16.Len() > 0 {
+		a.AppendField(typeAllUUID16, b16.Bytes())
+	}
+	if b128.Len() > 0 {
+		a.AppendField(typeAllUUID128, b128.Bytes())
+	}
 
 	// Iterate all UUIDs to see if they fit in the packet or not.
 	/*	fit, l := true, len(a.b)
