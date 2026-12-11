@@ -23,6 +23,10 @@ type Sensor struct {
 	silenced  bool      // a terminated sensor whose last link has closed
 	lastSaved int
 	retired   bool
+	// statusOnly: a connected sensor sends only patch status each minute, as
+	// one that only has that channel turned on would (bench check of the
+	// watch's background counter). Not saved.
+	statusOnly bool
 }
 
 func NewSensor(state *State, keys *Keys, path string) *Sensor {
@@ -148,6 +152,20 @@ func (s *Sensor) LogEvent(errorData uint16, now time.Time) {
 	defer s.mu.Unlock()
 	s.state.LastEvent = &Termination{LifeCount: uint16(s.state.lifeCount(now)), ErrorData: errorData, PatchState: patchActive}
 	s.save()
+}
+
+// SetStatusOnly turns the patch-status-only minute on or off.
+func (s *Sensor) SetStatusOnly(on bool) {
+	s.mu.Lock()
+	s.statusOnly = on
+	s.mu.Unlock()
+}
+
+// StatusOnly reports whether each minute sends patch status alone.
+func (s *Sensor) StatusOnly() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.statusOnly
 }
 
 func (s *Sensor) SetGlucoseMode(m GlucoseMode) {
@@ -467,6 +485,7 @@ func (s *Sensor) Status() map[string]interface{} {
 		"connected":      s.connected,
 		"advertising":    s.reachable(now) && !s.connected,
 		"glucoseMode":    st.Glucose,
+		"statusOnly":     s.statusOnly,
 	}
 	if st.Activated != nil {
 		out["activated"] = st.Activated.Format(time.RFC3339)

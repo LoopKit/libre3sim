@@ -311,6 +311,10 @@ func (h *handler) minute(now time.Time) {
 	}
 	h.lastLC = lc
 	h.sendPatchStatus()
+	if h.sensor.StatusOnly() {
+		log.Printf("%s: patch status only at life count %d", h.link.Addr(), lc)
+		return
+	}
 	if r, ok := h.sensor.realtime(lc); ok {
 		frame := h.session.seal(CharGlucose, r.bytes())
 		h.notify(CharGlucose, frame[:15])

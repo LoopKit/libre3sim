@@ -157,6 +157,17 @@ func serveAPI(addr string, sensor *libre3.Sensor, radio radio, replace func(sens
 	http.HandleFunc("/patch-signing-key", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"publicKey": hex.EncodeToString(sensor.Keys().SigningPublicKey())})
 	})
+	// Bench check: each minute sends patch status alone ({"on": true}).
+	post("/status-only", func(w http.ResponseWriter, r *http.Request) {
+		var m struct{ On bool }
+		if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+			http.Error(w, "bad body", http.StatusBadRequest)
+			return
+		}
+		sensor.SetStatusOnly(m.On)
+		log.Printf("patch status only: %v", m.On)
+		writeJSON(w, sensor.Status())
+	})
 	serveForceQuit(radio)
 	log.Printf("API on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, nil))
