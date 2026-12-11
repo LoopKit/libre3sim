@@ -310,6 +310,10 @@ func (h *handler) minute(now time.Time) {
 		return
 	}
 	h.lastLC = lc
+	if h.sensor.Silent() {
+		log.Printf("%s: silent at life count %d", h.link.Addr(), lc)
+		return
+	}
 	h.sendPatchStatus()
 	if h.sensor.StatusOnly() {
 		log.Printf("%s: patch status only at life count %d", h.link.Addr(), lc)

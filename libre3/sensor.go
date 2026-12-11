@@ -27,6 +27,10 @@ type Sensor struct {
 	// one that only has that channel turned on would (bench check of the
 	// watch's background counter). Not saved.
 	statusOnly bool
+	// silent: a connected sensor sends nothing each minute, as one with no
+	// channel turned on would (bench check of the pod as the watch's clock).
+	// Requests are still answered. Not saved.
+	silent bool
 }
 
 func NewSensor(state *State, keys *Keys, path string) *Sensor {
@@ -159,6 +163,20 @@ func (s *Sensor) SetStatusOnly(on bool) {
 	s.mu.Lock()
 	s.statusOnly = on
 	s.mu.Unlock()
+}
+
+// SetSilent turns the nothing-each-minute setting on or off.
+func (s *Sensor) SetSilent(on bool) {
+	s.mu.Lock()
+	s.silent = on
+	s.mu.Unlock()
+}
+
+// Silent reports whether each minute sends nothing.
+func (s *Sensor) Silent() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.silent
 }
 
 // StatusOnly reports whether each minute sends patch status alone.
@@ -486,6 +504,7 @@ func (s *Sensor) Status() map[string]interface{} {
 		"advertising":    s.reachable(now) && !s.connected,
 		"glucoseMode":    st.Glucose,
 		"statusOnly":     s.statusOnly,
+		"silent":         s.silent,
 	}
 	if st.Activated != nil {
 		out["activated"] = st.Activated.Format(time.RFC3339)

@@ -168,6 +168,17 @@ func serveAPI(addr string, sensor *libre3.Sensor, radio radio, replace func(sens
 		log.Printf("patch status only: %v", m.On)
 		writeJSON(w, sensor.Status())
 	})
+	// Bench check: each minute sends nothing ({"on": true}).
+	post("/silent", func(w http.ResponseWriter, r *http.Request) {
+		var m struct{ On bool }
+		if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+			http.Error(w, "bad body", http.StatusBadRequest)
+			return
+		}
+		sensor.SetSilent(m.On)
+		log.Printf("silent: %v", m.On)
+		writeJSON(w, sensor.Status())
+	})
 	serveForceQuit(radio)
 	log.Printf("API on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, nil))
