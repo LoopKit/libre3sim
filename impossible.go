@@ -735,7 +735,7 @@ func simctlRelauncher(simulator, dylib string) func(string) error {
 	}
 }
 
-func serveForceQuit(r *SimRadio) {
+func serveForceQuit(r radio) {
 	http.HandleFunc("/force-quit", func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodPost {
 			http.Error(w, "POST to force-quit", http.StatusMethodNotAllowed)

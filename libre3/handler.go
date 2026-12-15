@@ -310,7 +310,15 @@ func (h *handler) minute(now time.Time) {
 		return
 	}
 	h.lastLC = lc
+	if h.sensor.Silent() {
+		log.Printf("%s: silent at life count %d", h.link.Addr(), lc)
+		return
+	}
 	h.sendPatchStatus()
+	if h.sensor.StatusOnly() {
+		log.Printf("%s: patch status only at life count %d", h.link.Addr(), lc)
+		return
+	}
 	if r, ok := h.sensor.realtime(lc); ok {
 		frame := h.session.seal(CharGlucose, r.bytes())
 		h.notify(CharGlucose, frame[:15])

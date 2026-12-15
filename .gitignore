@@ -3,3 +3,5 @@ libre3sim
 *.json.tmp
 simulator/build/
 run/
+libre3sim-mac
+libre3sim-pi-*

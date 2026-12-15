@@ -36,7 +36,7 @@ import (
 //	                             an ISO 15693 custom command (a1, a0, a8)
 //	GET  /app-credentials        the credential file for AppIdentities.install(json:)
 //	GET  /patch-signing-key      {"publicKey":"04..."}: the key that signs sensor certificates
-func serveAPI(addr string, sensor *libre3.Sensor, radio *SimRadio, replace func(sensorConfig)) {
+func serveAPI(addr string, sensor *libre3.Sensor, radio radio, replace func(sensorConfig)) {
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
@@ -156,6 +156,28 @@ func serveAPI(addr string, sensor *libre3.Sensor, radio *SimRadio, replace func(
 	})
 	http.HandleFunc("/patch-signing-key", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"publicKey": hex.EncodeToString(sensor.Keys().SigningPublicKey())})
+	})
+	// Bench check: each minute sends patch status alone ({"on": true}).
+	post("/status-only", func(w http.ResponseWriter, r *http.Request) {
+		var m struct{ On bool }
+		if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+			http.Error(w, "bad body", http.StatusBadRequest)
+			return
+		}
+		sensor.SetStatusOnly(m.On)
+		log.Printf("patch status only: %v", m.On)
+		writeJSON(w, sensor.Status())
+	})
+	// Bench check: each minute sends nothing ({"on": true}).
+	post("/silent", func(w http.ResponseWriter, r *http.Request) {
+		var m struct{ On bool }
+		if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+			http.Error(w, "bad body", http.StatusBadRequest)
+			return
+		}
+		sensor.SetSilent(m.On)
+		log.Printf("silent: %v", m.On)
+		writeJSON(w, sensor.Status())
 	})
 	serveForceQuit(radio)
 	log.Printf("API on %s", addr)
